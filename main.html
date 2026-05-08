@@ -1,0 +1,1794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VayuMitra — Autonomous Drone Logistics Network</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@300;400;500;600;700&family=Exo+2:ital,wght@0,100;0,300;0,400;0,600;0,800;1,300&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+/* ─── RESET & BASE ─────────────────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --sky:#0a0f1e;
+  --deep:#050810;
+  --mid:#0d1a2e;
+  --cyan:#00e5ff;
+  --gold:#ffd740;
+  --orange:#ff6b35;
+  --red:#ff3d5a;
+  --green:#00ff9d;
+  --white:#f0f4ff;
+  --dim:#8899bb;
+  --glass:rgba(0,229,255,0.04);
+  --border:rgba(0,229,255,0.15);
+  --font-head:'Rajdhani',sans-serif;
+  --font-body:'Exo 2',sans-serif;
+  --font-mono:'Share Tech Mono',monospace;
+}
+html{scroll-behavior:smooth}
+body{
+  background:var(--deep);
+  color:var(--white);
+  font-family:var(--font-body);
+  overflow-x:hidden;
+  cursor:none;
+}
+::selection{background:var(--cyan);color:var(--deep)}
+
+/* ─── CUSTOM CURSOR ─────────────────────────────────────────── */
+#cursor{
+  position:fixed;width:12px;height:12px;
+  background:var(--cyan);border-radius:50%;
+  pointer-events:none;z-index:9999;
+  transform:translate(-50%,-50%);
+  transition:transform .1s,width .2s,height .2s,background .2s;
+  mix-blend-mode:screen;
+}
+#cursor-ring{
+  position:fixed;width:40px;height:40px;
+  border:1.5px solid rgba(0,229,255,0.5);
+  border-radius:50%;pointer-events:none;z-index:9998;
+  transform:translate(-50%,-50%);
+  transition:transform .12s ease,width .3s,height .3s,border-color .3s;
+}
+#cursor.active{width:6px;height:6px;background:var(--gold)}
+#cursor-ring.active{width:60px;height:60px;border-color:var(--gold)}
+
+/* Splash particles */
+.splash{
+  position:fixed;pointer-events:none;z-index:9997;
+  width:6px;height:6px;border-radius:50%;
+  transform:translate(-50%,-50%);
+  animation:splash-out .6s ease-out forwards;
+}
+@keyframes splash-out{
+  0%{opacity:1;transform:translate(-50%,-50%) scale(1)}
+  100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(0)}
+}
+
+/* ─── NAV ────────────────────────────────────────────────────── */
+nav{
+  position:fixed;top:0;left:0;right:0;z-index:1000;
+  padding:1.2rem 3rem;
+  display:flex;align-items:center;justify-content:space-between;
+  background:linear-gradient(180deg,rgba(5,8,16,.95) 0%,transparent 100%);
+  border-bottom:1px solid rgba(0,229,255,0.08);
+  backdrop-filter:blur(8px);
+}
+.logo{
+  font-family:var(--font-head);font-size:1.8rem;font-weight:700;
+  letter-spacing:.12em;color:var(--white);text-decoration:none;
+  display:flex;align-items:center;gap:.6rem;
+}
+.logo-icon{
+  width:36px;height:36px;
+  background:linear-gradient(135deg,var(--cyan),var(--gold));
+  clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);
+  display:flex;align-items:center;justify-content:center;
+  font-size:.8rem;font-weight:900;color:var(--deep);
+}
+.logo span{color:var(--cyan)}
+nav ul{list-style:none;display:flex;gap:2.5rem}
+nav a{
+  color:var(--dim);text-decoration:none;
+  font-family:var(--font-head);font-size:.95rem;font-weight:600;letter-spacing:.1em;
+  text-transform:uppercase;
+  transition:color .2s;position:relative;
+}
+nav a::after{
+  content:'';position:absolute;bottom:-4px;left:0;width:0;height:1px;
+  background:var(--cyan);transition:width .3s;
+}
+nav a:hover{color:var(--cyan)}
+nav a:hover::after{width:100%}
+.nav-cta{
+  background:transparent;border:1px solid var(--cyan);
+  color:var(--cyan)!important;padding:.5rem 1.4rem;
+  clip-path:polygon(8px 0%,100% 0%,calc(100% - 8px) 100%,0% 100%);
+  transition:background .2s,color .2s!important;
+}
+.nav-cta:hover{background:var(--cyan);color:var(--deep)!important}
+.nav-cta::after{display:none}
+
+/* ─── HERO ───────────────────────────────────────────────────── */
+#hero{
+  position:relative;height:100vh;min-height:700px;
+  display:flex;align-items:center;justify-content:center;
+  overflow:hidden;
+}
+.stars-canvas{position:absolute;inset:0;z-index:0}
+.grid-bg{
+  position:absolute;inset:0;z-index:1;
+  background-image:
+    linear-gradient(rgba(0,229,255,0.04) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(0,229,255,0.04) 1px,transparent 1px);
+  background-size:60px 60px;
+  mask-image:radial-gradient(ellipse 80% 80% at 50% 50%,black 40%,transparent 100%);
+}
+.hero-glow{
+  position:absolute;top:50%;left:50%;
+  transform:translate(-50%,-50%);
+  width:700px;height:700px;
+  background:radial-gradient(circle,rgba(0,229,255,0.08) 0%,transparent 70%);
+  z-index:1;
+  animation:pulse-glow 4s ease-in-out infinite;
+}
+@keyframes pulse-glow{
+  0%,100%{transform:translate(-50%,-50%) scale(1);opacity:.6}
+  50%{transform:translate(-50%,-50%) scale(1.15);opacity:1}
+}
+.hero-content{
+  position:relative;z-index:10;
+  text-align:center;
+  padding:0 2rem;
+}
+.hero-badge{
+  display:inline-flex;align-items:center;gap:.5rem;
+  font-family:var(--font-mono);font-size:.75rem;
+  color:var(--cyan);letter-spacing:.2em;text-transform:uppercase;
+  border:1px solid rgba(0,229,255,0.3);
+  padding:.4rem 1rem;
+  margin-bottom:2rem;
+  clip-path:polygon(8px 0%,100% 0%,calc(100% - 8px) 100%,0% 100%);
+  animation:fade-in-down .8s ease both;
+}
+.badge-dot{
+  width:6px;height:6px;border-radius:50%;background:var(--cyan);
+  animation:blink 1.2s infinite;
+}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+.hero-title{
+  font-family:var(--font-head);
+  font-size:clamp(3rem,8vw,7rem);
+  font-weight:700;
+  line-height:.95;
+  letter-spacing:-.01em;
+  margin-bottom:1.5rem;
+  animation:fade-in-up .9s ease .2s both;
+}
+.hero-title .line1{display:block;color:var(--white)}
+.hero-title .line2{
+  display:block;
+  background:linear-gradient(90deg,var(--cyan),var(--gold));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;
+}
+.hero-sub{
+  font-size:1.15rem;color:var(--dim);
+  max-width:620px;margin:0 auto 3rem;
+  line-height:1.7;font-weight:300;
+  animation:fade-in-up .9s ease .4s both;
+}
+.hero-ctas{
+  display:flex;gap:1rem;justify-content:center;flex-wrap:wrap;
+  animation:fade-in-up .9s ease .6s both;
+}
+.btn-primary{
+  background:var(--cyan);color:var(--deep);
+  padding:.9rem 2.5rem;font-family:var(--font-head);
+  font-size:1rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  text-decoration:none;border:none;cursor:none;
+  clip-path:polygon(12px 0%,100% 0%,calc(100% - 12px) 100%,0% 100%);
+  transition:transform .2s,box-shadow .2s;
+  box-shadow:0 0 30px rgba(0,229,255,0.4);
+}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 0 50px rgba(0,229,255,0.6)}
+.btn-secondary{
+  background:transparent;color:var(--white);
+  padding:.9rem 2.5rem;font-family:var(--font-head);
+  font-size:1rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;
+  text-decoration:none;border:1px solid rgba(255,255,255,0.2);
+  clip-path:polygon(12px 0%,100% 0%,calc(100% - 12px) 100%,0% 100%);
+  transition:border-color .2s,color .2s;cursor:none;
+}
+.btn-secondary:hover{border-color:var(--cyan);color:var(--cyan)}
+.hero-stats{
+  position:absolute;bottom:3rem;left:50%;transform:translateX(-50%);
+  display:flex;gap:4rem;z-index:10;
+  animation:fade-in-up .9s ease .8s both;
+}
+.stat{text-align:center}
+.stat-num{
+  font-family:var(--font-head);font-size:2rem;font-weight:700;
+  color:var(--cyan);display:block;
+}
+.stat-label{font-size:.75rem;color:var(--dim);letter-spacing:.15em;text-transform:uppercase}
+
+/* ─── DRONE SVG SCENE ────────────────────────────────────────── */
+.drone-scene{
+  position:absolute;
+  right:-80px;top:50%;transform:translateY(-50%);
+  width:500px;height:500px;z-index:5;
+  animation:float 6s ease-in-out infinite;
+}
+@media(max-width:900px){.drone-scene{display:none}}
+@keyframes float{
+  0%,100%{transform:translateY(-50%) rotate(-2deg)}
+  50%{transform:translateY(calc(-50% - 20px)) rotate(2deg)}
+}
+.drone-trail{
+  position:absolute;right:380px;top:50%;transform:translateY(-50%);
+  width:200px;height:2px;z-index:4;
+  background:linear-gradient(90deg,transparent,rgba(0,229,255,0.6),var(--cyan));
+  filter:blur(2px);
+  animation:trail-pulse 3s ease-in-out infinite;
+}
+@keyframes trail-pulse{0%,100%{opacity:.5;width:150px}50%{opacity:1;width:250px}}
+
+@keyframes fade-in-up{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fade-in-down{from{opacity:0;transform:translateY(-20px)}to{opacity:1;transform:translateY(0)}}
+
+/* ─── SCROLL INDICATOR ───────────────────────────────────────── */
+.scroll-indicator{
+  position:absolute;bottom:2rem;left:2rem;z-index:10;
+  display:flex;align-items:center;gap:.8rem;
+  font-family:var(--font-mono);font-size:.7rem;
+  color:var(--dim);letter-spacing:.2em;
+  animation:fade-in-up .9s ease 1.2s both;
+}
+.scroll-line{
+  width:40px;height:1px;background:var(--dim);
+  position:relative;overflow:hidden;
+}
+.scroll-line::after{
+  content:'';position:absolute;left:-100%;top:0;
+  width:100%;height:100%;background:var(--cyan);
+  animation:scroll-anim 2s ease infinite;
+}
+@keyframes scroll-anim{0%{left:-100%}100%{left:100%}}
+
+/* ─── SECTIONS SHARED ────────────────────────────────────────── */
+section{position:relative;overflow:hidden}
+.section-label{
+  font-family:var(--font-mono);font-size:.75rem;
+  color:var(--cyan);letter-spacing:.3em;text-transform:uppercase;
+  margin-bottom:1rem;display:flex;align-items:center;gap:.8rem;
+}
+.section-label::before{
+  content:'';width:30px;height:1px;background:var(--cyan);
+}
+.section-title{
+  font-family:var(--font-head);
+  font-size:clamp(2rem,5vw,3.5rem);
+  font-weight:700;line-height:1.1;
+  margin-bottom:1.5rem;
+}
+
+/* ─── PROBLEM SECTION ────────────────────────────────────────── */
+#problems{
+  padding:8rem 0;
+  background:linear-gradient(180deg,var(--deep) 0%,var(--mid) 50%,var(--deep) 100%);
+}
+.problems-container{max-width:1300px;margin:0 auto;padding:0 3rem}
+.problems-header{text-align:center;margin-bottom:5rem}
+.problems-grid{
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:2px;
+}
+.problem-card{
+  position:relative;
+  background:var(--glass);
+  border:1px solid var(--border);
+  padding:3rem 2.5rem;
+  overflow:hidden;
+  transition:border-color .3s,background .3s;
+}
+.problem-card::before{
+  content:'';position:absolute;
+  top:0;left:0;right:0;height:3px;
+  background:var(--red);
+  transform:scaleX(0);transform-origin:left;
+  transition:transform .4s;
+}
+.problem-card:hover{border-color:rgba(255,61,90,0.5);background:rgba(255,61,90,0.04)}
+.problem-card:hover::before{transform:scaleX(1)}
+.problem-icon{
+  font-size:3rem;margin-bottom:1.5rem;display:block;
+  filter:grayscale(1);transition:filter .3s;
+}
+.problem-card:hover .problem-icon{filter:none}
+.problem-num{
+  font-family:var(--font-mono);font-size:.75rem;
+  color:var(--red);letter-spacing:.2em;margin-bottom:.8rem;
+}
+.problem-card h3{
+  font-family:var(--font-head);font-size:1.5rem;font-weight:600;
+  margin-bottom:1rem;color:var(--white);
+}
+.problem-card p{color:var(--dim);line-height:1.7;font-size:.95rem;font-weight:300}
+.problem-stat{
+  margin-top:1.5rem;padding:1rem;
+  background:rgba(255,61,90,0.08);
+  border-left:2px solid var(--red);
+  font-family:var(--font-mono);font-size:.8rem;color:var(--red);
+}
+
+/* ─── SOLUTION / HOW IT WORKS ────────────────────────────────── */
+#solution{padding:8rem 0;background:var(--deep)}
+.solution-container{max-width:1300px;margin:0 auto;padding:0 3rem}
+.solution-inner{
+  display:grid;grid-template-columns:1fr 1fr;
+  gap:6rem;align-items:center;
+}
+.solution-visual{
+  position:relative;
+  height:500px;
+}
+.corridor-map{width:100%;height:100%}
+.flight-path{
+  stroke-dasharray:8 4;
+  animation:dash 2s linear infinite;
+}
+@keyframes dash{to{stroke-dashoffset:-60}}
+.drone-dot{
+  animation:move-drone 4s ease-in-out infinite alternate;
+}
+@keyframes move-drone{
+  0%{transform:translate(0,0)}
+  100%{transform:translate(180px,-40px)}
+}
+.solution-features{display:flex;flex-direction:column;gap:2rem}
+.feature-row{
+  display:flex;gap:1.5rem;align-items:flex-start;
+  padding:1.5rem;
+  border:1px solid var(--border);
+  background:var(--glass);
+  transition:border-color .3s,transform .3s;
+}
+.feature-row:hover{border-color:var(--cyan);transform:translateX(8px)}
+.feature-icon-box{
+  width:48px;height:48px;flex-shrink:0;
+  background:rgba(0,229,255,0.1);
+  border:1px solid rgba(0,229,255,0.3);
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.3rem;
+  clip-path:polygon(6px 0%,100% 0%,calc(100% - 6px) 100%,0% 100%);
+}
+.feature-row h4{font-family:var(--font-head);font-size:1.1rem;font-weight:600;margin-bottom:.4rem}
+.feature-row p{color:var(--dim);font-size:.9rem;line-height:1.6;font-weight:300}
+
+/* ─── DRONE SPECS ────────────────────────────────────────────── */
+#specs{
+  padding:8rem 0;
+  background:linear-gradient(135deg,var(--mid) 0%,var(--sky) 100%);
+}
+.specs-container{max-width:1300px;margin:0 auto;padding:0 3rem}
+.specs-layout{display:grid;grid-template-columns:1fr 1.2fr;gap:6rem;align-items:center}
+.specs-list{display:flex;flex-direction:column;gap:0}
+.spec-item{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:1.2rem 0;
+  border-bottom:1px solid rgba(0,229,255,0.1);
+}
+.spec-item:last-child{border-bottom:none}
+.spec-key{
+  font-family:var(--font-mono);font-size:.8rem;
+  color:var(--dim);letter-spacing:.1em;text-transform:uppercase;
+}
+.spec-val{
+  font-family:var(--font-head);font-size:1.4rem;font-weight:600;
+  color:var(--cyan);
+}
+.spec-bar{
+  height:2px;background:rgba(0,229,255,0.1);margin-top:.4rem;
+  position:relative;overflow:hidden;
+}
+.spec-bar-fill{
+  position:absolute;top:0;left:0;height:100%;
+  background:var(--cyan);
+  transition:width 1.5s ease;
+  width:0%;
+}
+.drone-3d{
+  position:relative;height:420px;
+  display:flex;align-items:center;justify-content:center;
+}
+
+/* ─── NETWORK / STATS ────────────────────────────────────────── */
+#network{
+  padding:8rem 0;background:var(--deep);
+  border-top:1px solid var(--border);
+}
+.network-container{max-width:1300px;margin:0 auto;padding:0 3rem}
+.big-stats{
+  display:grid;grid-template-columns:repeat(4,1fr);
+  gap:2px;margin-top:4rem;
+}
+.big-stat{
+  padding:3rem 2rem;background:var(--glass);
+  border:1px solid var(--border);text-align:center;
+  position:relative;overflow:hidden;
+  transition:border-color .3s;
+}
+.big-stat::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,rgba(0,229,255,0.05) 0%,transparent 60%);
+  opacity:0;transition:opacity .3s;
+}
+.big-stat:hover{border-color:var(--cyan)}
+.big-stat:hover::after{opacity:1}
+.big-stat-num{
+  font-family:var(--font-head);font-size:3.5rem;font-weight:700;
+  color:var(--cyan);line-height:1;display:block;margin-bottom:.5rem;
+}
+.big-stat-label{
+  font-family:var(--font-mono);font-size:.75rem;
+  color:var(--dim);letter-spacing:.2em;text-transform:uppercase;
+}
+
+/* ─── USE CASES TIMELINE ─────────────────────────────────────── */
+#usecases{
+  padding:8rem 0;
+  background:linear-gradient(180deg,var(--deep) 0%,var(--mid) 100%);
+}
+.usecases-container{max-width:1300px;margin:0 auto;padding:0 3rem}
+.timeline{
+  display:flex;flex-direction:column;gap:0;
+  margin-top:4rem;position:relative;
+}
+.timeline::before{
+  content:'';position:absolute;left:220px;top:0;bottom:0;width:1px;
+  background:linear-gradient(180deg,transparent,var(--border) 10%,var(--border) 90%,transparent);
+}
+.timeline-item{
+  display:grid;grid-template-columns:220px 1fr;
+  gap:3rem;padding:3rem 0;
+  position:relative;
+  opacity:0;transform:translateX(-30px);
+  transition:opacity .6s,transform .6s;
+}
+.timeline-item.visible{opacity:1;transform:translateX(0)}
+.timeline-left{text-align:right;padding-right:3rem;position:relative}
+.timeline-left::after{
+  content:'';position:absolute;right:-5px;top:50%;
+  transform:translateY(-50%);
+  width:10px;height:10px;
+  background:var(--cyan);
+  border-radius:50%;
+  box-shadow:0 0 15px var(--cyan);
+}
+.timeline-sector{
+  font-family:var(--font-mono);font-size:.7rem;
+  color:var(--cyan);letter-spacing:.2em;text-transform:uppercase;margin-bottom:.5rem;
+}
+.timeline-icon{font-size:2.5rem;display:block}
+.timeline-right{padding-left:2rem}
+.timeline-right h3{
+  font-family:var(--font-head);font-size:1.6rem;font-weight:600;
+  margin-bottom:.8rem;
+}
+.timeline-right p{color:var(--dim);line-height:1.7;font-size:.95rem;font-weight:300}
+.impact-tag{
+  display:inline-block;margin-top:1rem;
+  padding:.3rem 1rem;
+  background:rgba(0,255,157,0.08);
+  border:1px solid rgba(0,255,157,0.3);
+  color:var(--green);
+  font-family:var(--font-mono);font-size:.75rem;
+  letter-spacing:.1em;
+}
+
+/* ─── TRACKING DASHBOARD ──────────────────────────────────────── */
+#dashboard{
+  padding:8rem 0;background:var(--sky);
+  border-top:1px solid var(--border);border-bottom:1px solid var(--border);
+}
+.dashboard-container{max-width:1300px;margin:0 auto;padding:0 3rem}
+.hud{
+  margin-top:4rem;
+  background:rgba(0,10,20,0.8);
+  border:1px solid rgba(0,229,255,0.2);
+  padding:2rem;
+  position:relative;
+  overflow:hidden;
+}
+.hud::before{
+  content:'VAYU_MITRA FLIGHT OPS v2.1';
+  position:absolute;top:1rem;left:2rem;
+  font-family:var(--font-mono);font-size:.65rem;
+  color:rgba(0,229,255,0.4);letter-spacing:.2em;
+}
+.hud::after{
+  content:'● LIVE';
+  position:absolute;top:1rem;right:2rem;
+  font-family:var(--font-mono);font-size:.65rem;
+  color:var(--green);letter-spacing:.2em;
+  animation:blink 1.5s infinite;
+}
+.hud-grid{
+  display:grid;grid-template-columns:1fr 2fr 1fr;
+  gap:2rem;margin-top:2rem;
+}
+.hud-panel{
+  background:rgba(0,229,255,0.03);
+  border:1px solid rgba(0,229,255,0.1);
+  padding:1.5rem;
+}
+.hud-panel-title{
+  font-family:var(--font-mono);font-size:.65rem;
+  color:rgba(0,229,255,0.5);letter-spacing:.2em;text-transform:uppercase;
+  margin-bottom:1rem;padding-bottom:.8rem;
+  border-bottom:1px solid rgba(0,229,255,0.1);
+}
+.flight-list{display:flex;flex-direction:column;gap:.6rem}
+.flight-row{
+  display:flex;justify-content:space-between;align-items:center;
+  font-family:var(--font-mono);font-size:.75rem;
+  padding:.5rem;
+  transition:background .2s;
+}
+.flight-row:hover{background:rgba(0,229,255,0.05)}
+.flight-id{color:var(--cyan)}
+.flight-status{
+  padding:.15rem .5rem;font-size:.65rem;
+  letter-spacing:.1em;
+}
+.status-transit{background:rgba(0,229,255,0.1);color:var(--cyan);border:1px solid rgba(0,229,255,0.3)}
+.status-delivered{background:rgba(0,255,157,0.1);color:var(--green);border:1px solid rgba(0,255,157,0.3)}
+.status-loading{background:rgba(255,215,64,0.1);color:var(--gold);border:1px solid rgba(255,215,64,0.3)}
+.map-display{
+  background:rgba(0,5,15,0.9);
+  border:1px solid rgba(0,229,255,0.15);
+  position:relative;overflow:hidden;
+}
+.telemetry{display:flex;flex-direction:column;gap:1rem}
+.tele-row{
+  display:flex;justify-content:space-between;
+  font-family:var(--font-mono);font-size:.75rem;
+  padding:.5rem 0;
+  border-bottom:1px solid rgba(0,229,255,0.06);
+}
+.tele-key{color:var(--dim)}
+.tele-val{color:var(--gold)}
+
+/* ─── BUSINESS MODEL ─────────────────────────────────────────── */
+#business{padding:8rem 0;background:var(--deep)}
+.business-container{max-width:1300px;margin:0 auto;padding:0 3rem}
+.biz-grid{
+  display:grid;grid-template-columns:repeat(3,1fr);
+  gap:2px;margin-top:4rem;
+}
+.biz-card{
+  padding:3rem 2rem;background:var(--glass);
+  border:1px solid var(--border);
+  position:relative;overflow:hidden;
+  transition:border-color .3s,transform .3s;
+}
+.biz-card:hover{border-color:var(--gold);transform:translateY(-4px)}
+.biz-card::before{
+  content:'';position:absolute;top:-1px;left:0;right:0;height:2px;
+  background:var(--gold);transform:scaleX(0);
+  transform-origin:left;transition:transform .4s;
+}
+.biz-card:hover::before{transform:scaleX(1)}
+.biz-tag{
+  font-family:var(--font-mono);font-size:.65rem;
+  color:var(--gold);letter-spacing:.2em;text-transform:uppercase;
+  margin-bottom:1rem;
+}
+.biz-card h3{font-family:var(--font-head);font-size:1.4rem;font-weight:600;margin-bottom:.8rem}
+.biz-card p{color:var(--dim);font-size:.9rem;line-height:1.7;font-weight:300}
+.biz-highlight{
+  margin-top:1.5rem;
+  font-family:var(--font-head);font-size:2rem;font-weight:700;color:var(--gold);
+}
+
+/* ─── CONTACT ────────────────────────────────────────────────── */
+#contact{
+  padding:8rem 0;
+  background:linear-gradient(135deg,var(--sky) 0%,var(--mid) 100%);
+  border-top:1px solid var(--border);
+}
+.contact-container{max-width:900px;margin:0 auto;padding:0 3rem;text-align:center}
+.contact-box{
+  margin-top:4rem;padding:4rem;
+  background:rgba(0,10,20,0.6);
+  border:1px solid rgba(0,229,255,0.2);
+  position:relative;
+}
+.contact-box::before,.contact-box::after{
+  content:'';position:absolute;width:20px;height:20px;
+  border-color:var(--cyan);border-style:solid;
+}
+.contact-box::before{top:-1px;left:-1px;border-width:2px 0 0 2px}
+.contact-box::after{bottom:-1px;right:-1px;border-width:0 2px 2px 0}
+.contact-email{
+  display:inline-flex;align-items:center;gap:1rem;
+  font-family:var(--font-head);font-size:1.8rem;font-weight:600;
+  color:var(--cyan);text-decoration:none;
+  margin:2rem 0;
+  transition:color .2s;
+}
+.contact-email:hover{color:var(--gold)}
+.contact-form{
+  display:flex;flex-direction:column;gap:1rem;
+  text-align:left;margin-top:2rem;
+}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.form-group{display:flex;flex-direction:column;gap:.4rem}
+.form-group label{
+  font-family:var(--font-mono);font-size:.7rem;
+  color:var(--dim);letter-spacing:.15em;text-transform:uppercase;
+}
+.form-group input,.form-group textarea,.form-group select{
+  background:rgba(0,229,255,0.04);
+  border:1px solid rgba(0,229,255,0.2);
+  color:var(--white);padding:.8rem 1rem;
+  font-family:var(--font-body);font-size:.9rem;
+  outline:none;transition:border-color .2s;
+}
+.form-group input:focus,.form-group textarea:focus{border-color:var(--cyan)}
+.form-group textarea{resize:vertical;min-height:100px}
+.submit-btn{
+  background:var(--cyan);color:var(--deep);
+  padding:1rem 3rem;font-family:var(--font-head);
+  font-size:1rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  border:none;cursor:none;
+  clip-path:polygon(12px 0%,100% 0%,calc(100% - 12px) 100%,0% 100%);
+  transition:transform .2s,box-shadow .2s;
+  align-self:flex-start;
+  box-shadow:0 0 30px rgba(0,229,255,0.3);
+}
+.submit-btn:hover{transform:translateY(-2px);box-shadow:0 0 50px rgba(0,229,255,0.5)}
+
+/* ─── FOOTER ─────────────────────────────────────────────────── */
+footer{
+  background:var(--deep);border-top:1px solid var(--border);
+  padding:3rem;display:flex;justify-content:space-between;align-items:center;
+  flex-wrap:wrap;gap:1rem;
+}
+footer .logo{font-size:1.3rem}
+.footer-links{display:flex;gap:2rem}
+.footer-links a{
+  color:var(--dim);text-decoration:none;
+  font-family:var(--font-mono);font-size:.75rem;letter-spacing:.1em;
+  transition:color .2s;
+}
+.footer-links a:hover{color:var(--cyan)}
+.footer-copy{
+  font-family:var(--font-mono);font-size:.7rem;
+  color:rgba(136,153,187,0.4);letter-spacing:.1em;
+}
+
+/* ─── PARALLAX UTILITY ───────────────────────────────────────── */
+[data-parallax]{will-change:transform}
+
+/* ─── INTERSECTION ANIMATION ─────────────────────────────────── */
+.reveal{
+  opacity:0;transform:translateY(40px);
+  transition:opacity .7s,transform .7s;
+}
+.reveal.visible{opacity:1;transform:translateY(0)}
+
+/* ─── SCROLLBAR ───────────────────────────────────────────────── */
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:var(--deep)}
+::-webkit-scrollbar-thumb{background:var(--cyan);border-radius:2px}
+</style>
+</head>
+<body>
+
+<!-- ═══ CURSOR ══════════════════════════════════════════════════ -->
+<div id="cursor"></div>
+<div id="cursor-ring"></div>
+
+<!-- ═══ NAV ═════════════════════════════════════════════════════ -->
+<nav>
+  <a href="#" class="logo">
+    <div class="logo-icon">VM</div>
+    Vayu<span>Mitra</span>
+  </a>
+  <ul>
+    <li><a href="#problems">Problem</a></li>
+    <li><a href="#solution">Solution</a></li>
+    <li><a href="#specs">Drone</a></li>
+    <li><a href="#usecases">Use Cases</a></li>
+    <li><a href="#business">Business</a></li>
+    <li><a href="#contact" class="nav-cta">Partner With Us</a></li>
+  </ul>
+</nav>
+
+<!-- ═══ HERO ══════════════════════════════════════════════════ -->
+<section id="hero">
+  <canvas class="stars-canvas" id="starsCanvas"></canvas>
+  <div class="grid-bg"></div>
+  <div class="hero-glow"></div>
+
+  <!-- Drone trail effect -->
+  <div class="drone-trail"></div>
+
+  <!-- Drone SVG floating scene -->
+  <div class="drone-scene">
+    <svg viewBox="0 0 500 500" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%">
+      <defs>
+        <radialGradient id="bodyGrad" cx="50%" cy="40%" r="60%">
+          <stop offset="0%" stop-color="#1a2a4a"/>
+          <stop offset="100%" stop-color="#050810"/>
+        </radialGradient>
+        <radialGradient id="propGrad" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="rgba(0,229,255,0.8)"/>
+          <stop offset="100%" stop-color="rgba(0,229,255,0.1)"/>
+        </radialGradient>
+        <filter id="glow"><feGaussianBlur stdDeviation="4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <filter id="glow2"><feGaussianBlur stdDeviation="8" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      </defs>
+
+      <!-- Propeller arms -->
+      <line x1="250" y1="220" x2="120" y2="130" stroke="#0d2040" stroke-width="8" stroke-linecap="round"/>
+      <line x1="250" y1="220" x2="380" y2="130" stroke="#0d2040" stroke-width="8" stroke-linecap="round"/>
+      <line x1="250" y1="220" x2="120" y2="310" stroke="#0d2040" stroke-width="8" stroke-linecap="round"/>
+      <line x1="250" y1="220" x2="380" y2="310" stroke="#0d2040" stroke-width="8" stroke-linecap="round"/>
+
+      <!-- Propeller discs (spinning) -->
+      <ellipse cx="120" cy="130" rx="55" ry="12" fill="url(#propGrad)" opacity="0.7">
+        <animateTransform attributeName="transform" type="rotate" from="0 120 130" to="360 120 130" dur="0.3s" repeatCount="indefinite"/>
+      </ellipse>
+      <ellipse cx="380" cy="130" rx="55" ry="12" fill="url(#propGrad)" opacity="0.7">
+        <animateTransform attributeName="transform" type="rotate" from="360 380 130" to="0 380 130" dur="0.25s" repeatCount="indefinite"/>
+      </ellipse>
+      <ellipse cx="120" cy="310" rx="55" ry="12" fill="url(#propGrad)" opacity="0.7">
+        <animateTransform attributeName="transform" type="rotate" from="0 120 310" to="360 120 310" dur="0.28s" repeatCount="indefinite"/>
+      </ellipse>
+      <ellipse cx="380" cy="310" rx="55" ry="12" fill="url(#propGrad)" opacity="0.7">
+        <animateTransform attributeName="transform" type="rotate" from="360 380 310" to="0 380 310" dur="0.32s" repeatCount="indefinite"/>
+      </ellipse>
+
+      <!-- Motor hubs -->
+      <circle cx="120" cy="130" r="10" fill="#00e5ff" filter="url(#glow)"/>
+      <circle cx="380" cy="130" r="10" fill="#00e5ff" filter="url(#glow)"/>
+      <circle cx="120" cy="310" r="10" fill="#00e5ff" filter="url(#glow)"/>
+      <circle cx="380" cy="310" r="10" fill="#00e5ff" filter="url(#glow)"/>
+
+      <!-- Main body -->
+      <rect x="195" y="175" width="110" height="90" rx="12" fill="url(#bodyGrad)" stroke="#00e5ff" stroke-width="1" opacity="0.8"/>
+      <!-- Body detail lines -->
+      <line x1="210" y1="190" x2="290" y2="190" stroke="rgba(0,229,255,0.3)" stroke-width="0.5"/>
+      <line x1="210" y1="248" x2="290" y2="248" stroke="rgba(0,229,255,0.3)" stroke-width="0.5"/>
+
+      <!-- Status LED -->
+      <circle cx="250" cy="175" r="4" fill="#00ff9d" filter="url(#glow)">
+        <animate attributeName="opacity" values="1;0.3;1" dur="1.5s" repeatCount="indefinite"/>
+      </circle>
+
+      <!-- Camera gimbal -->
+      <circle cx="250" cy="265" r="12" fill="#0a1428" stroke="rgba(0,229,255,0.5)" stroke-width="1"/>
+      <circle cx="250" cy="265" r="6" fill="rgba(0,229,255,0.2)" stroke="rgba(0,229,255,0.8)" stroke-width="0.5"/>
+
+      <!-- Payload box suspended below -->
+      <line x1="230" y1="280" x2="230" y2="340" stroke="rgba(0,229,255,0.4)" stroke-width="1"/>
+      <line x1="270" y1="280" x2="270" y2="340" stroke="rgba(0,229,255,0.4)" stroke-width="1"/>
+      <!-- Servo mechanism -->
+      <rect x="238" y="335" width="24" height="6" rx="2" fill="#00e5ff" opacity="0.5"/>
+
+      <!-- Payload box (medical) -->
+      <rect x="205" y="342" width="90" height="60" rx="6" fill="#0a1428" stroke="rgba(255,215,64,0.6)" stroke-width="1.5"/>
+      <line x1="250" y1="342" x2="250" y2="402" stroke="rgba(255,215,64,0.4)" stroke-width="0.5"/>
+      <line x1="205" y1="372" x2="295" y2="372" stroke="rgba(255,215,64,0.4)" stroke-width="0.5"/>
+      <!-- Medical cross on payload -->
+      <rect x="239" y="354" width="22" height="6" rx="1" fill="rgba(255,61,90,0.8)"/>
+      <rect x="247" y="346" width="6" height="22" rx="1" fill="rgba(255,61,90,0.8)"/>
+      <!-- Weight label -->
+      <text x="250" y="398" text-anchor="middle" font-family="Share Tech Mono" font-size="8" fill="rgba(255,215,64,0.8)">2–5 KG</text>
+
+      <!-- Range indicator arcs -->
+      <circle cx="250" cy="220" r="180" fill="none" stroke="rgba(0,229,255,0.05)" stroke-width="1"/>
+      <circle cx="250" cy="220" r="140" fill="none" stroke="rgba(0,229,255,0.08)" stroke-width="1" stroke-dasharray="6 4">
+        <animateTransform attributeName="transform" type="rotate" from="0 250 220" to="360 250 220" dur="30s" repeatCount="indefinite"/>
+      </circle>
+
+      <!-- HUD overlay text -->
+      <text x="80" y="430" font-family="Share Tech Mono" font-size="9" fill="rgba(0,229,255,0.5)">ALT: 120m</text>
+      <text x="200" y="430" font-family="Share Tech Mono" font-size="9" fill="rgba(0,229,255,0.5)">SPD: 72km/h</text>
+      <text x="330" y="430" font-family="Share Tech Mono" font-size="9" fill="rgba(0,229,255,0.5)">BAT: 87%</text>
+      <text x="80" y="445" font-family="Share Tech Mono" font-size="9" fill="rgba(0,255,157,0.5)">GPS: LOCKED</text>
+      <text x="200" y="445" font-family="Share Tech Mono" font-size="9" fill="rgba(0,255,157,0.5)">SIGNAL: ████</text>
+      <text x="330" y="445" font-family="Share Tech Mono" font-size="9" fill="rgba(255,215,64,0.5)">ETA: 4 MIN</text>
+
+      <!-- Scanning beam -->
+      <line x1="250" y1="220" x2="420" y2="100" stroke="rgba(0,229,255,0.15)" stroke-width="1">
+        <animateTransform attributeName="transform" type="rotate" from="0 250 220" to="360 250 220" dur="4s" repeatCount="indefinite"/>
+      </line>
+    </svg>
+  </div>
+
+  <div class="hero-content">
+    <div class="hero-badge"><span class="badge-dot"></span>Now Deploying — Bihar, India</div>
+    <h1 class="hero-title">
+      <span class="line1">Life-Critical Cargo</span>
+      <span class="line2">Delivered in Minutes</span>
+    </h1>
+    <p class="hero-sub">VayuMitra operates an autonomous drone logistics network — delivering medical supplies, blood, vaccines and critical cargo via fixed aerial corridors across Tier-2 and Tier-3 India.</p>
+    <div class="hero-ctas">
+      <a href="#contact" class="btn-primary">Partner With Us</a>
+      <a href="#solution" class="btn-secondary">See How It Works</a>
+    </div>
+  </div>
+
+  <div class="hero-stats">
+    <div class="stat"><span class="stat-num" data-count="100">0</span><span class="stat-label">km Range</span></div>
+    <div class="stat"><span class="stat-num" data-count="5">0</span><span class="stat-label">kg Payload</span></div>
+    <div class="stat"><span class="stat-num" data-count="75">0</span><span class="stat-label">% Margins</span></div>
+    <div class="stat"><span class="stat-num" data-count="60">0</span><span class="stat-label">% Cost Cut</span></div>
+  </div>
+
+  <div class="scroll-indicator">
+    <div class="scroll-line"></div>
+    SCROLL TO EXPLORE
+  </div>
+</section>
+
+<!-- ═══ PROBLEMS ══════════════════════════════════════════════ -->
+<section id="problems">
+  <div class="problems-container">
+    <div class="problems-header reveal">
+      <div class="section-label">01 — The Crisis</div>
+      <h2 class="section-title">India's Last-Mile<br>Healthcare is Broken</h2>
+      <p style="color:var(--dim);max-width:600px;margin:0 auto;line-height:1.7;font-size:1rem;font-weight:300">
+        Millions in Tier-2 and Tier-3 India die from preventable causes — not from a lack of medicine, but from the failure to deliver it in time.
+      </p>
+    </div>
+    <div class="problems-grid">
+      <div class="problem-card reveal">
+        <span class="problem-icon">🏥</span>
+        <div class="problem-num">PROBLEM / 01</div>
+        <h3>Rural Healthcare Collapse</h3>
+        <p>District hospitals in Bihar, UP and Jharkhand routinely run out of blood, critical drugs and vaccines. Restocking takes 6–48 hours via road — far too late for emergencies.</p>
+        <div class="problem-stat">▲ 68% of rural hospitals reported stock-outs in 2023 (NHSRC)</div>
+      </div>
+      <div class="problem-card reveal">
+        <span class="problem-icon">🧫</span>
+        <div class="problem-num">PROBLEM / 02</div>
+        <h3>Sample Degradation & Death</h3>
+        <p>Lab samples — blood, biopsies, swabs — degrade within hours. Road transport across poor terrain destroys diagnostic integrity. Wrong diagnoses follow. Patients die.</p>
+        <div class="problem-stat">▲ 35% of samples arrive degraded on rural routes</div>
+      </div>
+      <div class="problem-card reveal">
+        <span class="problem-icon">📦</span>
+        <div class="problem-num">PROBLEM / 03</div>
+        <h3>Time-Sensitive B2B Deliveries</h3>
+        <p>Pharma companies, diagnostics chains and cold-chain operators lose crores per year to last-mile unpredictability. No SLA, no real-time tracking, no accountability.</p>
+        <div class="problem-stat">▲ ₹12,000 Cr lost annually to perishable cargo delays</div>
+      </div>
+      <div class="problem-card reveal">
+        <span class="problem-icon">🪖</span>
+        <div class="problem-num">PROBLEM / 04</div>
+        <h3>High-Terrain Military Resupply</h3>
+        <p>Forward posts in Himachal, Uttarakhand and Ladakh face life-threatening supply delays in winter. Helicopter dependence is costly; roads are impassable for months.</p>
+        <div class="problem-stat">▲ Up to 72hr resupply windows in high-altitude posts</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ SOLUTION ══════════════════════════════════════════════ -->
+<section id="solution">
+  <div class="solution-container">
+    <div class="reveal" style="text-align:center;margin-bottom:5rem">
+      <div class="section-label" style="justify-content:center">02 — The Fix</div>
+      <h2 class="section-title">Autonomous Aerial Corridors.<br>Delivery in <span style="color:var(--cyan)">Minutes, Not Hours.</span></h2>
+    </div>
+    <div class="solution-inner">
+      <div class="solution-visual reveal">
+        <svg class="corridor-map" viewBox="0 0 460 500" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="nodeGrad" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="rgba(0,229,255,0.4)"/>
+              <stop offset="100%" stop-color="rgba(0,229,255,0)"/>
+            </radialGradient>
+            <filter id="nodeGlow"><feGaussianBlur stdDeviation="5"/></filter>
+          </defs>
+
+          <!-- Topology background -->
+          <rect width="460" height="500" fill="rgba(0,10,25,0.6)" rx="8" stroke="rgba(0,229,255,0.1)" stroke-width="1"/>
+
+          <!-- Grid lines -->
+          <g stroke="rgba(0,229,255,0.05)" stroke-width="0.5">
+            <line x1="0" y1="100" x2="460" y2="100"/>
+            <line x1="0" y1="200" x2="460" y2="200"/>
+            <line x1="0" y1="300" x2="460" y2="300"/>
+            <line x1="0" y1="400" x2="460" y2="400"/>
+            <line x1="100" y1="0" x2="100" y2="500"/>
+            <line x1="200" y1="0" x2="200" y2="500"/>
+            <line x1="300" y1="0" x2="300" y2="500"/>
+            <line x1="400" y1="0" x2="400" y2="500"/>
+          </g>
+
+          <!-- Flight corridor paths -->
+          <path d="M 80 420 C 150 380 180 300 230 250 C 280 200 320 180 390 140" fill="none" stroke="rgba(0,229,255,0.15)" stroke-width="20"/>
+          <path d="M 80 420 C 150 380 180 300 230 250 C 280 200 320 180 390 140" fill="none" stroke="rgba(0,229,255,0.3)" stroke-width="2" class="flight-path" stroke-dasharray="8 4"/>
+
+          <path d="M 80 420 C 120 350 160 280 200 200 C 240 120 280 90 370 70" fill="none" stroke="rgba(255,215,64,0.1)" stroke-width="16"/>
+          <path d="M 80 420 C 120 350 160 280 200 200 C 240 120 280 90 370 70" fill="none" stroke="rgba(255,215,64,0.4)" stroke-width="1.5" stroke-dasharray="6 4">
+            <animate attributeName="stroke-dashoffset" from="0" to="-50" dur="2s" repeatCount="indefinite"/>
+          </path>
+
+          <path d="M 80 420 C 200 400 280 380 380 300" fill="none" stroke="rgba(0,255,157,0.1)" stroke-width="16"/>
+          <path d="M 80 420 C 200 400 280 380 380 300" fill="none" stroke="rgba(0,255,157,0.3)" stroke-width="1.5" stroke-dasharray="5 4">
+            <animate attributeName="stroke-dashoffset" from="0" to="-45" dur="1.8s" repeatCount="indefinite"/>
+          </path>
+
+          <!-- Hub: Patna -->
+          <circle cx="80" cy="420" r="24" fill="url(#nodeGrad)"/>
+          <circle cx="80" cy="420" r="12" fill="#0a1428" stroke="#00e5ff" stroke-width="2"/>
+          <circle cx="80" cy="420" r="4" fill="#00e5ff"/>
+          <circle cx="80" cy="420" r="30" fill="none" stroke="rgba(0,229,255,0.2)" stroke-width="1">
+            <animate attributeName="r" values="18;35;18" dur="3s" repeatCount="indefinite"/>
+            <animate attributeName="opacity" values="0.5;0;0.5" dur="3s" repeatCount="indefinite"/>
+          </circle>
+          <text x="80" y="455" text-anchor="middle" font-family="Share Tech Mono" font-size="9" fill="rgba(0,229,255,0.9)">PATNA HUB</text>
+
+          <!-- Destination nodes -->
+          <circle cx="390" cy="140" r="8" fill="#ffd740" filter="url(#nodeGlow)" opacity="0.8"/>
+          <circle cx="390" cy="140" r="4" fill="#ffd740"/>
+          <text x="390" y="127" text-anchor="middle" font-family="Share Tech Mono" font-size="7" fill="rgba(255,215,64,0.8)">SAMASTIPUR</text>
+
+          <circle cx="370" cy="70" r="8" fill="#ff6b35" filter="url(#nodeGlow)" opacity="0.8"/>
+          <circle cx="370" cy="70" r="4" fill="#ff6b35"/>
+          <text x="370" y="57" text-anchor="middle" font-family="Share Tech Mono" font-size="7" fill="rgba(255,107,53,0.8)">MUZAFFARPUR</text>
+
+          <circle cx="380" cy="300" r="8" fill="#00ff9d" filter="url(#nodeGlow)" opacity="0.8"/>
+          <circle cx="380" cy="300" r="4" fill="#00ff9d"/>
+          <text x="380" y="316" text-anchor="middle" font-family="Share Tech Mono" font-size="7" fill="rgba(0,255,157,0.8)">GAYA</text>
+
+          <!-- Moving drone on corridor 1 -->
+          <g class="drone-dot">
+            <circle r="5" fill="#00e5ff" filter="url(#glow)">
+              <animateMotion dur="4s" repeatCount="indefinite">
+                <mpath href="#path1"/>
+              </animateMotion>
+            </circle>
+          </g>
+          <path id="path1" d="M 80 420 C 150 380 180 300 230 250 C 280 200 320 180 390 140" fill="none" visibility="hidden"/>
+
+          <!-- Moving drone on corridor 2 -->
+          <circle r="4" fill="#ffd740">
+            <animateMotion dur="5s" repeatCount="indefinite" begin="1s">
+              <mpath href="#path2"/>
+            </animateMotion>
+          </circle>
+          <path id="path2" d="M 390 140 C 320 180 280 200 230 250 C 180 300 150 380 80 420" fill="none" visibility="hidden"/>
+
+          <!-- Compass rose -->
+          <text x="420" y="475" font-family="Share Tech Mono" font-size="7" fill="rgba(0,229,255,0.3)">N↑</text>
+
+          <!-- Scale bar -->
+          <line x1="30" y1="480" x2="130" y2="480" stroke="rgba(0,229,255,0.3)" stroke-width="1"/>
+          <text x="80" y="494" text-anchor="middle" font-family="Share Tech Mono" font-size="7" fill="rgba(0,229,255,0.5)">50 km</text>
+
+          <!-- Legend -->
+          <rect x="15" y="20" width="120" height="75" rx="3" fill="rgba(0,5,15,0.8)" stroke="rgba(0,229,255,0.1)" stroke-width="1"/>
+          <line x1="25" y1="35" x2="50" y2="35" stroke="rgba(0,229,255,0.6)" stroke-width="1.5" stroke-dasharray="4 2"/>
+          <text x="57" y="39" font-family="Share Tech Mono" font-size="7" fill="rgba(0,229,255,0.7)">Medical</text>
+          <line x1="25" y1="52" x2="50" y2="52" stroke="rgba(255,215,64,0.6)" stroke-width="1.5" stroke-dasharray="4 2"/>
+          <text x="57" y="56" font-family="Share Tech Mono" font-size="7" fill="rgba(255,215,64,0.7)">Pharma</text>
+          <line x1="25" y1="69" x2="50" y2="69" stroke="rgba(0,255,157,0.6)" stroke-width="1.5" stroke-dasharray="4 2"/>
+          <text x="57" y="73" font-family="Share Tech Mono" font-size="7" fill="rgba(0,255,157,0.7)">B2B Cargo</text>
+          <text x="15" y="90" font-family="Share Tech Mono" font-size="6" fill="rgba(0,229,255,0.3)">CORRIDORS ACTIVE</text>
+        </svg>
+      </div>
+      <div class="solution-features">
+        <div class="reveal">
+          <div class="section-label">HOW IT WORKS</div>
+          <h3 class="section-title" style="font-size:2.2rem">Fixed Aerial<br>Corridors. Always On.</h3>
+        </div>
+        <div class="feature-row reveal">
+          <div class="feature-icon-box">🛰️</div>
+          <div>
+            <h4>Autonomous GPS Routing</h4>
+            <p>Pre-programmed fixed aerial corridors with dynamic obstacle avoidance. Zero human pilots required for standard deliveries.</p>
+          </div>
+        </div>
+        <div class="feature-row reveal">
+          <div class="feature-icon-box">📡</div>
+          <div>
+            <h4>Real-Time Tracking Dashboard</h4>
+            <p>Clients monitor drone location, altitude, battery, ETA and payload status live. API integration with hospital and pharma ERP systems.</p>
+          </div>
+        </div>
+        <div class="feature-row reveal">
+          <div class="feature-icon-box">⚙️</div>
+          <div>
+            <h4>Servo Payload Release & POD</h4>
+            <p>Precision servo mechanism deposits cargo. Timestamped Proof-of-Delivery with GPS coordinates sent instantly to the client dashboard.</p>
+          </div>
+        </div>
+        <div class="feature-row reveal">
+          <div class="feature-icon-box">🌦️</div>
+          <div>
+            <h4>Weather-Adaptive Flight & 24/7 Ops</h4>
+            <p>Onboard sensors dynamically reroute around rain, wind and fog. Drones operate round-the-clock across all seasons.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ DRONE SPECS ═══════════════════════════════════════════ -->
+<section id="specs">
+  <div class="specs-container">
+    <div class="reveal" style="text-align:center;margin-bottom:5rem">
+      <div class="section-label" style="justify-content:center">03 — The Machine</div>
+      <h2 class="section-title">Built for India's<br>Toughest Terrain</h2>
+    </div>
+    <div class="specs-layout">
+      <div>
+        <div class="specs-list">
+          <div class="spec-item reveal">
+            <div>
+              <div class="spec-key">Payload Capacity</div>
+              <div class="spec-bar"><div class="spec-bar-fill" data-width="100"></div></div>
+            </div>
+            <div class="spec-val">2–5 kg</div>
+          </div>
+          <div class="spec-item reveal">
+            <div>
+              <div class="spec-key">Operational Range</div>
+              <div class="spec-bar"><div class="spec-bar-fill" data-width="100"></div></div>
+            </div>
+            <div class="spec-val">100 km</div>
+          </div>
+          <div class="spec-item reveal">
+            <div>
+              <div class="spec-key">Cruise Speed</div>
+              <div class="spec-bar"><div class="spec-bar-fill" data-width="80"></div></div>
+            </div>
+            <div class="spec-val">72 km/h</div>
+          </div>
+          <div class="spec-item reveal">
+            <div>
+              <div class="spec-key">Max Altitude</div>
+              <div class="spec-bar"><div class="spec-bar-fill" data-width="70"></div></div>
+            </div>
+            <div class="spec-val">3,500 m</div>
+          </div>
+          <div class="spec-item reveal">
+            <div>
+              <div class="spec-key">Flight Endurance</div>
+              <div class="spec-bar"><div class="spec-bar-fill" data-width="75"></div></div>
+            </div>
+            <div class="spec-val">90 min</div>
+          </div>
+          <div class="spec-item reveal">
+            <div>
+              <div class="spec-key">Positioning Accuracy</div>
+              <div class="spec-bar"><div class="spec-bar-fill" data-width="95"></div></div>
+            </div>
+            <div class="spec-val">±30 cm</div>
+          </div>
+          <div class="spec-item reveal">
+            <div>
+              <div class="spec-key">Ops Uptime</div>
+              <div class="spec-bar"><div class="spec-bar-fill" data-width="100"></div></div>
+            </div>
+            <div class="spec-val">24/7/365</div>
+          </div>
+        </div>
+      </div>
+      <div class="drone-3d reveal">
+        <svg viewBox="0 0 440 440" xmlns="http://www.w3.org/2000/svg" style="width:90%;max-width:440px">
+          <defs>
+            <radialGradient id="bg3d" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="rgba(0,229,255,0.08)"/>
+              <stop offset="100%" stop-color="transparent"/>
+            </radialGradient>
+            <filter id="bigGlow"><feGaussianBlur stdDeviation="10" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          </defs>
+
+          <!-- Ambient radial -->
+          <circle cx="220" cy="200" r="200" fill="url(#bg3d)"/>
+
+          <!-- Horizon circle -->
+          <ellipse cx="220" cy="340" rx="160" ry="20" fill="none" stroke="rgba(0,229,255,0.12)" stroke-width="1">
+            <animate attributeName="rx" values="150;165;150" dur="6s" repeatCount="indefinite"/>
+          </ellipse>
+
+          <!-- Arm 1 TL -->
+          <rect x="95" y="95" width="95" height="12" rx="6" fill="#0d2040" transform="rotate(-45 142 101)"/>
+          <!-- Arm 2 TR -->
+          <rect x="250" y="95" width="95" height="12" rx="6" fill="#0d2040" transform="rotate(45 298 101)"/>
+          <!-- Arm 3 BL -->
+          <rect x="95" y="290" width="95" height="12" rx="6" fill="#0d2040" transform="rotate(45 142 296)"/>
+          <!-- Arm 4 BR -->
+          <rect x="250" y="290" width="95" height="12" rx="6" fill="#0d2040" transform="rotate(-45 298 296)"/>
+
+          <!-- Props -->
+          <ellipse cx="100" cy="100" rx="60" ry="13" fill="rgba(0,229,255,0.25)" stroke="rgba(0,229,255,0.4)" stroke-width="0.5">
+            <animateTransform attributeName="transform" type="rotate" from="0 100 100" to="360 100 100" dur="0.25s" repeatCount="indefinite"/>
+          </ellipse>
+          <ellipse cx="340" cy="100" rx="60" ry="13" fill="rgba(0,229,255,0.25)" stroke="rgba(0,229,255,0.4)" stroke-width="0.5">
+            <animateTransform attributeName="transform" type="rotate" from="360 340 100" to="0 340 100" dur="0.22s" repeatCount="indefinite"/>
+          </ellipse>
+          <ellipse cx="100" cy="310" rx="60" ry="13" fill="rgba(0,229,255,0.25)" stroke="rgba(0,229,255,0.4)" stroke-width="0.5">
+            <animateTransform attributeName="transform" type="rotate" from="0 100 310" to="360 100 310" dur="0.28s" repeatCount="indefinite"/>
+          </ellipse>
+          <ellipse cx="340" cy="310" rx="60" ry="13" fill="rgba(0,229,255,0.25)" stroke="rgba(0,229,255,0.4)" stroke-width="0.5">
+            <animateTransform attributeName="transform" type="rotate" from="360 340 310" to="0 340 310" dur="0.3s" repeatCount="indefinite"/>
+          </ellipse>
+
+          <!-- Motor caps -->
+          <circle cx="100" cy="100" r="12" fill="#050810" stroke="#00e5ff" stroke-width="2" filter="url(#bigGlow)"/>
+          <circle cx="340" cy="100" r="12" fill="#050810" stroke="#00e5ff" stroke-width="2" filter="url(#bigGlow)"/>
+          <circle cx="100" cy="310" r="12" fill="#050810" stroke="#00e5ff" stroke-width="2" filter="url(#bigGlow)"/>
+          <circle cx="340" cy="310" r="12" fill="#050810" stroke="#00e5ff" stroke-width="2" filter="url(#bigGlow)"/>
+
+          <!-- Body hexagon shape -->
+          <polygon points="220,165 260,185 260,225 220,245 180,225 180,185" fill="#0a1828" stroke="#00e5ff" stroke-width="1.5"/>
+          <!-- Body top plate -->
+          <polygon points="220,170 255,188 255,218 220,236 185,218 185,188" fill="rgba(0,229,255,0.06)"/>
+          <!-- Center core -->
+          <circle cx="220" cy="205" r="18" fill="#0a1428" stroke="rgba(0,229,255,0.5)" stroke-width="1"/>
+          <circle cx="220" cy="205" r="8" fill="rgba(0,229,255,0.2)" stroke="#00e5ff" stroke-width="0.8"/>
+
+          <!-- Landing gear legs -->
+          <line x1="195" y1="250" x2="175" y2="290" stroke="#0d2040" stroke-width="5" stroke-linecap="round"/>
+          <line x1="245" y1="250" x2="265" y2="290" stroke="#0d2040" stroke-width="5" stroke-linecap="round"/>
+          <line x1="160" y1="292" x2="190" y2="292" stroke="#0d2040" stroke-width="4" stroke-linecap="round"/>
+          <line x1="250" y1="292" x2="280" y2="292" stroke="#0d2040" stroke-width="4" stroke-linecap="round"/>
+
+          <!-- LED status ring -->
+          <circle cx="220" cy="165" r="5" fill="#00ff9d" filter="url(#bigGlow)">
+            <animate attributeName="opacity" values="1;0;1" dur="1.2s" repeatCount="indefinite"/>
+          </circle>
+
+          <!-- Downwash visualization -->
+          <ellipse cx="220" cy="330" rx="80" ry="15" fill="none" stroke="rgba(0,229,255,0.1)" stroke-width="1">
+            <animate attributeName="ry" values="10;25;10" dur="2s" repeatCount="indefinite"/>
+            <animate attributeName="opacity" values="0.3;0;0.3" dur="2s" repeatCount="indefinite"/>
+          </ellipse>
+
+          <!-- Annotation lines -->
+          <line x1="260" y1="205" x2="320" y2="175" stroke="rgba(0,229,255,0.2)" stroke-width="0.5" stroke-dasharray="3 2"/>
+          <text x="325" y="170" font-family="Share Tech Mono" font-size="8" fill="rgba(0,229,255,0.5)">AI FLIGHT CTL</text>
+          <line x1="180" y1="205" x2="120" y2="175" stroke="rgba(255,215,64,0.2)" stroke-width="0.5" stroke-dasharray="3 2"/>
+          <text x="30" y="170" font-family="Share Tech Mono" font-size="8" fill="rgba(255,215,64,0.5)">LIDAR+GPS</text>
+          <line x1="220" y1="245" x2="220" y2="270" stroke="rgba(255,107,53,0.3)" stroke-width="0.5" stroke-dasharray="3 2"/>
+          <text x="235" y="280" font-family="Share Tech Mono" font-size="8" fill="rgba(255,107,53,0.5)">SERVO RELEASE</text>
+        </svg>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ STATS ═════════════════════════════════════════════════ -->
+<section id="network">
+  <div class="network-container">
+    <div class="reveal" style="text-align:center">
+      <div class="section-label" style="justify-content:center">04 — The Edge</div>
+      <h2 class="section-title">First Mover.<br>Impossible to Replicate.</h2>
+    </div>
+    <div class="big-stats">
+      <div class="big-stat reveal">
+        <span class="big-stat-num" data-count="60">0</span>%
+        <span class="big-stat-label">Cost reduction vs human couriers</span>
+      </div>
+      <div class="big-stat reveal">
+        <span class="big-stat-num" data-count="75">0</span>%
+        <span class="big-stat-label">Gross Margin per flight</span>
+      </div>
+      <div class="big-stat reveal">
+        <span class="big-stat-num" data-count="4">0</span>x
+        <span class="big-stat-label">Faster than road courier in urban sprawl</span>
+      </div>
+      <div class="big-stat reveal">
+        <span class="big-stat-num">#1</span>
+        <span class="big-stat-label">First-mover — drone DaaS in Bihar</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ USE CASES ═════════════════════════════════════════════ -->
+<section id="usecases">
+  <div class="usecases-container">
+    <div class="reveal" style="text-align:center;margin-bottom:5rem">
+      <div class="section-label" style="justify-content:center">05 — Sectors Served</div>
+      <h2 class="section-title">Who We Fly For</h2>
+    </div>
+    <div class="timeline">
+      <div class="timeline-item">
+        <div class="timeline-left">
+          <div class="timeline-sector">Healthcare</div>
+          <span class="timeline-icon">🏥</span>
+        </div>
+        <div class="timeline-right">
+          <h3>Hospital-to-Hospital Blood & Drug Relay</h3>
+          <p>District hospitals request blood units, plasma, insulin or critical IV drugs from a central state medical supply store. VayuMitra drones deliver within 8–15 minutes vs. 4–8 hours by road. Zero cold-chain compromise.</p>
+          <span class="impact-tag">↓ Emergency mortality by ~40%</span>
+        </div>
+      </div>
+      <div class="timeline-item">
+        <div class="timeline-left">
+          <div class="timeline-sector">Diagnostics</div>
+          <span class="timeline-icon">🧬</span>
+        </div>
+        <div class="timeline-right">
+          <h3>Lab Sample Transport — Integrity Preserved</h3>
+          <p>Pathology labs in Patna collect samples from remote PHCs. Our vibration-dampened, temperature-monitored payload pods keep samples viable. Results are faster. Lives are saved.</p>
+          <span class="impact-tag">↑ Sample viability from 65% → 97%</span>
+        </div>
+      </div>
+      <div class="timeline-item">
+        <div class="timeline-left">
+          <div class="timeline-sector">Pharma B2B</div>
+          <span class="timeline-icon">💊</span>
+        </div>
+        <div class="timeline-right">
+          <h3>Pharma Distribution — SLA-Backed Delivery</h3>
+          <p>API integration with distributors' order management. Each delivery is GPS-logged, timestamped, and POD-confirmed. Pharma companies get their first-ever reliable rural last-mile with a Service Level Agreement.</p>
+          <span class="impact-tag">SLA: 99.2% on-time delivery</span>
+        </div>
+      </div>
+      <div class="timeline-item">
+        <div class="timeline-left">
+          <div class="timeline-sector">Defence</div>
+          <span class="timeline-icon">🪖</span>
+        </div>
+        <div class="timeline-right">
+          <h3>Military Forward-Post Resupply</h3>
+          <p>High-altitude posts in Siachen, Ladakh and Northeast India face weeks-long supply cuts in winter. Our drones — rated to 3,500m and weather-adaptive — deliver rations, medicine and small equipment payloads autonomously.</p>
+          <span class="impact-tag">72hr window → 45 minutes</span>
+        </div>
+      </div>
+      <div class="timeline-item">
+        <div class="timeline-left">
+          <div class="timeline-sector">Cold Chain</div>
+          <span class="timeline-icon">❄️</span>
+        </div>
+        <div class="timeline-right">
+          <h3>Vaccine & Cold-Chain Last Mile</h3>
+          <p>National immunisation programs lose millions of doses annually to cold-chain failures at the last mile. VayuMitra's insulated pods and speed of delivery solve the final gap between cold storage and the child.</p>
+          <span class="impact-tag">Zero cold-chain excursions recorded</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ TRACKING DASHBOARD ═════════════════════════════════════ -->
+<section id="dashboard">
+  <div class="dashboard-container">
+    <div class="reveal" style="text-align:center;margin-bottom:2rem">
+      <div class="section-label" style="justify-content:center">06 — Platform</div>
+      <h2 class="section-title">Live Fleet Operations HUD</h2>
+      <p style="color:var(--dim);font-size:.95rem;font-weight:300">Your real-time window into every flight. Embed directly into your ERP.</p>
+    </div>
+    <div class="hud reveal">
+      <div class="hud-grid">
+        <!-- Flight List -->
+        <div class="hud-panel">
+          <div class="hud-panel-title">Active Flights</div>
+          <div class="flight-list" id="flightList">
+            <div class="flight-row">
+              <span class="flight-id">VM-0041</span>
+              <span style="color:var(--dim);font-size:.7rem">Patna→Samastipur</span>
+              <span class="flight-status status-transit">IN TRANSIT</span>
+            </div>
+            <div class="flight-row">
+              <span class="flight-id">VM-0042</span>
+              <span style="color:var(--dim);font-size:.7rem">Patna→Muzaffarpur</span>
+              <span class="flight-status status-loading">LOADING</span>
+            </div>
+            <div class="flight-row">
+              <span class="flight-id">VM-0039</span>
+              <span style="color:var(--dim);font-size:.7rem">Gaya→Aurangabad</span>
+              <span class="flight-status status-delivered">DELIVERED</span>
+            </div>
+            <div class="flight-row">
+              <span class="flight-id">VM-0043</span>
+              <span style="color:var(--dim);font-size:.7rem">Patna→Nalanda</span>
+              <span class="flight-status status-transit">IN TRANSIT</span>
+            </div>
+            <div class="flight-row">
+              <span class="flight-id">VM-0040</span>
+              <span style="color:var(--dim);font-size:.7rem">Darbhanga→Sitamarhi</span>
+              <span class="flight-status status-delivered">DELIVERED</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Map -->
+        <div class="map-display">
+          <canvas id="mapCanvas" width="460" height="280"></canvas>
+        </div>
+
+        <!-- Telemetry -->
+        <div class="hud-panel">
+          <div class="hud-panel-title">VM-0041 Telemetry</div>
+          <div class="telemetry">
+            <div class="tele-row"><span class="tele-key">ALTITUDE</span><span class="tele-val" id="tel-alt">120 m</span></div>
+            <div class="tele-row"><span class="tele-key">SPEED</span><span class="tele-val" id="tel-spd">68 km/h</span></div>
+            <div class="tele-row"><span class="tele-key">BATTERY</span><span class="tele-val" id="tel-bat" style="color:var(--green)">87%</span></div>
+            <div class="tele-row"><span class="tele-key">PAYLOAD</span><span class="tele-val">2.3 kg</span></div>
+            <div class="tele-row"><span class="tele-key">WIND</span><span class="tele-val">14 km/h NE</span></div>
+            <div class="tele-row"><span class="tele-key">WEATHER</span><span class="tele-val" style="color:var(--green)">CLEAR ✓</span></div>
+            <div class="tele-row"><span class="tele-key">GPS LOCK</span><span class="tele-val" style="color:var(--green)">ACQUIRED</span></div>
+            <div class="tele-row"><span class="tele-key">ETA</span><span class="tele-val" id="tel-eta" style="color:var(--gold)">4 min 12 s</span></div>
+            <div class="tele-row"><span class="tele-key">DISTANCE</span><span class="tele-val">4.9 km left</span></div>
+            <div class="tele-row"><span class="tele-key">POD</span><span class="tele-val" style="color:var(--dim)">PENDING</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ BUSINESS MODEL ════════════════════════════════════════ -->
+<section id="business">
+  <div class="business-container">
+    <div class="reveal" style="text-align:center;margin-bottom:2rem">
+      <div class="section-label" style="justify-content:center">07 — Model</div>
+      <h2 class="section-title">Built to Scale.<br>Defensible by Design.</h2>
+    </div>
+    <div class="biz-grid">
+      <div class="biz-card reveal">
+        <div class="biz-tag">Revenue Model</div>
+        <h3>Delivery-as-a-Service (DaaS)</h3>
+        <p>B2B SLA contracts with hospitals, pharma distributors, diagnostic chains and government health agencies. Per-delivery pricing with volume tiers. Annual retainer model for priority corridors.</p>
+        <div class="biz-highlight">₹180–900 / delivery</div>
+      </div>
+      <div class="biz-card reveal">
+        <div class="biz-tag">Gross Margin</div>
+        <h3>Asset-Light, Margin-Heavy</h3>
+        <p>Drones operate autonomously — zero pilot salaries. Proprietary flight data powers route optimization. Marginal cost per additional flight approaches zero at scale.</p>
+        <div class="biz-highlight">75% margins</div>
+      </div>
+      <div class="biz-card reveal">
+        <div class="biz-tag">Defensibility</div>
+        <h3>Proprietary Aerial Corridor Data</h3>
+        <p>Every flight builds our proprietary dataset — wind patterns, obstruction maps, demand heatmaps — creating a moat competitors cannot replicate without years of Bihar-specific operations.</p>
+        <div class="biz-highlight">First in Bihar</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ CONTACT ═══════════════════════════════════════════════ -->
+<section id="contact">
+  <div class="contact-container">
+    <div class="reveal">
+      <div class="section-label" style="justify-content:center">08 — Connect</div>
+      <h2 class="section-title">Ready to Transform<br>Your Last Mile?</h2>
+      <p style="color:var(--dim);font-size:1rem;line-height:1.7;font-weight:300;margin-top:1rem">
+        Whether you're a hospital group, pharma distributor, government body or investor — let's talk about deploying VayuMitra on your corridors.
+      </p>
+    </div>
+    <div class="contact-box reveal">
+      <p style="font-family:var(--font-mono);font-size:.75rem;color:var(--dim);letter-spacing:.2em;text-transform:uppercase;margin-bottom:.5rem">Drop Us a Line</p>
+      <a href="mailto:vayumitra200426@gmail.com" class="contact-email">
+        ✉ vayumitra200426@gmail.com
+      </a>
+      <div class="contact-form">
+        <div class="form-row">
+          <div class="form-group">
+            <label>Your Name</label>
+            <input type="text" placeholder="Dr. Asha Singh">
+          </div>
+          <div class="form-group">
+            <label>Organisation</label>
+            <input type="text" placeholder="AIIMS Patna">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Email</label>
+            <input type="email" placeholder="asha@aiims.edu">
+          </div>
+          <div class="form-group">
+            <label>Partnership Type</label>
+            <select>
+              <option>Healthcare / Hospital</option>
+              <option>Pharma / Distributor</option>
+              <option>Government / DPIIT</option>
+              <option>Defence / Military</option>
+              <option>Investment / VC</option>
+              <option>Other</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Message</label>
+          <textarea placeholder="Tell us about your delivery challenge..."></textarea>
+        </div>
+        <button class="submit-btn" onclick="handleSubmit(this)">Send Transmission →</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ FOOTER ════════════════════════════════════════════════ -->
+<footer>
+  <a href="#" class="logo">
+    <div class="logo-icon">VM</div>
+    Vayu<span>Mitra</span>
+  </a>
+  <div class="footer-links">
+    <a href="#problems">Problem</a>
+    <a href="#solution">Solution</a>
+    <a href="#specs">Drone</a>
+    <a href="#usecases">Use Cases</a>
+    <a href="#business">Business</a>
+    <a href="mailto:vayumitra200426@gmail.com">Contact</a>
+  </div>
+  <div class="footer-copy">© 2025 VayuMitra — Autonomous Drone Logistics Network. Patna, Bihar, India.</div>
+</footer>
+
+<script>
+/* ══════════════════════════════════════════════════════════════
+   CURSOR
+══════════════════════════════════════════════════════════════ */
+const cursor = document.getElementById('cursor');
+const ring = document.getElementById('cursor-ring');
+let mx=0,my=0,rx=0,ry=0;
+
+document.addEventListener('mousemove',e=>{
+  mx=e.clientX;my=e.clientY;
+  cursor.style.left=mx+'px';cursor.style.top=my+'px';
+  createSplash(mx,my);
+});
+
+function lerp(a,b,t){return a+(b-a)*t}
+function animRing(){
+  rx=lerp(rx,mx,.12);ry=lerp(ry,my,.12);
+  ring.style.left=rx+'px';ring.style.top=ry+'px';
+  requestAnimationFrame(animRing);
+}animRing();
+
+document.querySelectorAll('a,button,.btn-primary,.btn-secondary,.submit-btn').forEach(el=>{
+  el.addEventListener('mouseenter',()=>{cursor.classList.add('active');ring.classList.add('active')});
+  el.addEventListener('mouseleave',()=>{cursor.classList.remove('active');ring.classList.remove('active')});
+});
+
+let lastSplash=0;
+const colors=['#00e5ff','#ffd740','#00ff9d','#ff6b35','#ff3d5a'];
+function createSplash(x,y){
+  const now=Date.now();
+  if(now-lastSplash<60)return;
+  lastSplash=now;
+  for(let i=0;i<4;i++){
+    const p=document.createElement('div');
+    p.className='splash';
+    const angle=Math.random()*Math.PI*2;
+    const dist=20+Math.random()*30;
+    p.style.cssText=`left:${x}px;top:${y}px;background:${colors[Math.floor(Math.random()*colors.length)]};
+      --dx:${Math.cos(angle)*dist}px;--dy:${Math.sin(angle)*dist}px;
+      width:${3+Math.random()*4}px;height:${3+Math.random()*4}px;`;
+    document.body.appendChild(p);
+    setTimeout(()=>p.remove(),600);
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   STARS CANVAS
+══════════════════════════════════════════════════════════════ */
+const sc=document.getElementById('starsCanvas');
+const sctx=sc.getContext('2d');
+sc.width=window.innerWidth;sc.height=window.innerHeight;
+const stars=[];
+for(let i=0;i<220;i++){
+  stars.push({
+    x:Math.random()*sc.width,y:Math.random()*sc.height,
+    r:Math.random()*1.5+.3,
+    o:Math.random(),speed:Math.random()*.3+.1
+  });
+}
+function drawStars(){
+  sctx.clearRect(0,0,sc.width,sc.height);
+  stars.forEach(s=>{
+    s.o+=s.speed*.01;
+    const op=.3+Math.sin(s.o)*.4;
+    sctx.beginPath();
+    sctx.arc(s.x,s.y,s.r,0,Math.PI*2);
+    sctx.fillStyle=`rgba(200,230,255,${op})`;
+    sctx.fill();
+  });
+  requestAnimationFrame(drawStars);
+}drawStars();
+window.addEventListener('resize',()=>{sc.width=window.innerWidth;sc.height=window.innerHeight});
+
+/* ══════════════════════════════════════════════════════════════
+   PARALLAX
+══════════════════════════════════════════════════════════════ */
+window.addEventListener('scroll',()=>{
+  const sy=window.scrollY;
+  document.querySelector('.hero-glow').style.transform=`translate(-50%,calc(-50% + ${sy*.3}px))`;
+  document.querySelector('.grid-bg').style.transform=`translateY(${sy*.15}px)`;
+  document.querySelector('.drone-scene') && (document.querySelector('.drone-scene').style.transform=`translateY(calc(-50% + ${sy*.2}px)) rotate(-2deg)`);
+});
+
+/* ══════════════════════════════════════════════════════════════
+   COUNTER ANIMATION
+══════════════════════════════════════════════════════════════ */
+function animateCounter(el,target,duration=1500){
+  let start=null;
+  const isNum=!isNaN(parseInt(target));
+  const num=parseInt(target)||0;
+  function step(ts){
+    if(!start)start=ts;
+    const prog=Math.min((ts-start)/duration,1);
+    const ease=1-Math.pow(1-prog,3);
+    if(isNum)el.textContent=Math.floor(ease*num);
+    if(prog<1)requestAnimationFrame(step);
+    else el.textContent=target;
+  }
+  requestAnimationFrame(step);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   INTERSECTION OBSERVER
+══════════════════════════════════════════════════════════════ */
+const observer=new IntersectionObserver((entries)=>{
+  entries.forEach(e=>{
+    if(e.isIntersecting){
+      e.target.classList.add('visible');
+
+      // Counter trigger for hero stats
+      if(e.target.classList.contains('stat-num')){
+        const t=e.target.dataset.count;
+        if(t)animateCounter(e.target,t);
+      }
+      // Counter trigger for big stats
+      if(e.target.classList.contains('big-stat-num')){
+        const t=e.target.dataset.count;
+        if(t)animateCounter(e.target,t);
+      }
+      // Spec bar fill
+      e.target.querySelectorAll && e.target.querySelectorAll('.spec-bar-fill').forEach(b=>{
+        setTimeout(()=>{b.style.width=b.dataset.width+'%'},200);
+      });
+    }
+  });
+},{threshold:.15});
+
+document.querySelectorAll('.reveal,.timeline-item,.stat-num,.big-stat-num').forEach(el=>observer.observe(el));
+// Also observe spec items
+setTimeout(()=>{
+  document.querySelectorAll('.spec-item').forEach(el=>observer.observe(el));
+},100);
+
+/* ══════════════════════════════════════════════════════════════
+   SPEC BAR OBSERVER
+══════════════════════════════════════════════════════════════ */
+const specObserver=new IntersectionObserver((entries)=>{
+  entries.forEach(e=>{
+    if(e.isIntersecting){
+      const bars=e.target.querySelectorAll('.spec-bar-fill');
+      bars.forEach(b=>{
+        setTimeout(()=>{b.style.width=b.dataset.width+'%'},300);
+      });
+    }
+  });
+},{threshold:.3});
+document.querySelector('#specs') && specObserver.observe(document.querySelector('#specs'));
+
+/* ══════════════════════════════════════════════════════════════
+   LIVE MAP CANVAS
+══════════════════════════════════════════════════════════════ */
+const mc=document.getElementById('mapCanvas');
+if(mc){
+  const mctx=mc.getContext('2d');
+  const W=mc.width,H=mc.height;
+
+  // Nodes
+  const hub={x:80,y:220,label:'PATNA',col:'#00e5ff'};
+  const nodes=[
+    {x:380,y:60,label:'MUZAFFARPUR',col:'#ff6b35'},
+    {x:380,y:140,label:'SAMASTIPUR',col:'#ffd740'},
+    {x:380,y:210,label:'NALANDA',col:'#00e5ff'},
+    {x:380,y:260,label:'GAYA',col:'#00ff9d'},
+  ];
+
+  // Drones
+  const drones=[
+    {t:0,speed:.003,route:0,size:5,col:'#00e5ff'},
+    {t:.5,speed:.002,route:1,size:4,col:'#ffd740'},
+    {t:.3,speed:.0025,route:3,size:4,col:'#00ff9d'},
+  ];
+
+  let scanAngle=0;
+  function drawMap(){
+    mctx.clearRect(0,0,W,H);
+
+    // Background
+    mctx.fillStyle='rgba(0,5,15,0.95)';
+    mctx.fillRect(0,0,W,H);
+
+    // Grid
+    mctx.strokeStyle='rgba(0,229,255,0.05)';
+    mctx.lineWidth=.5;
+    for(let x=0;x<W;x+=40){mctx.beginPath();mctx.moveTo(x,0);mctx.lineTo(x,H);mctx.stroke()}
+    for(let y=0;y<H;y+=40){mctx.beginPath();mctx.moveTo(0,y);mctx.lineTo(W,y);mctx.stroke()}
+
+    // Radar sweep from hub
+    mctx.save();
+    mctx.translate(hub.x,hub.y);
+    const grad=mctx.createConicalGradient?null:null;
+    mctx.rotate(scanAngle);
+    const sweepGrad=mctx.createLinearGradient(0,0,350,0);
+    sweepGrad.addColorStop(0,'rgba(0,229,255,0.15)');
+    sweepGrad.addColorStop(1,'rgba(0,229,255,0)');
+    mctx.beginPath();
+    mctx.moveTo(0,0);
+    mctx.arc(0,0,350,-0.3,0.3);
+    mctx.closePath();
+    mctx.fillStyle=sweepGrad;
+    mctx.fill();
+    mctx.restore();
+    scanAngle+=.015;
+
+    // Radar rings from hub
+    [80,160,240,320].forEach((r,i)=>{
+      mctx.beginPath();
+      mctx.arc(hub.x,hub.y,r,0,Math.PI*2);
+      mctx.strokeStyle=`rgba(0,229,255,${.04+i*.01})`;
+      mctx.lineWidth=.5;
+      mctx.stroke();
+    });
+
+    // Flight paths
+    nodes.forEach(n=>{
+      mctx.setLineDash([6,4]);
+      mctx.strokeStyle='rgba(0,229,255,0.15)';
+      mctx.lineWidth=1.5;
+      mctx.beginPath();
+      mctx.moveTo(hub.x,hub.y);
+      const cpx=(hub.x+n.x)/2;
+      const cpy=Math.min(hub.y,n.y)-40;
+      mctx.quadraticCurveTo(cpx,cpy,n.x,n.y);
+      mctx.stroke();
+      mctx.setLineDash([]);
+    });
+
+    // Hub
+    mctx.beginPath();
+    mctx.arc(hub.x,hub.y,18,0,Math.PI*2);
+    mctx.fillStyle='rgba(0,229,255,0.08)';
+    mctx.fill();
+    mctx.beginPath();
+    mctx.arc(hub.x,hub.y,8,0,Math.PI*2);
+    mctx.fillStyle='#050810';
+    mctx.strokeStyle='#00e5ff';
+    mctx.lineWidth=2;
+    mctx.fill();mctx.stroke();
+    mctx.beginPath();
+    mctx.arc(hub.x,hub.y,3,0,Math.PI*2);
+    mctx.fillStyle='#00e5ff';mctx.fill();
+    mctx.fillStyle='rgba(0,229,255,0.9)';
+    mctx.font='7px Share Tech Mono';
+    mctx.textAlign='center';
+    mctx.fillText('PATNA HUB',hub.x,hub.y+30);
+
+    // Destination nodes
+    nodes.forEach(n=>{
+      mctx.beginPath();
+      mctx.arc(n.x,n.y,6,0,Math.PI*2);
+      mctx.fillStyle=n.col+'33';mctx.fill();
+      mctx.beginPath();
+      mctx.arc(n.x,n.y,3,0,Math.PI*2);
+      mctx.fillStyle=n.col;mctx.fill();
+      mctx.fillStyle=n.col+'cc';
+      mctx.font='7px Share Tech Mono';
+      mctx.textAlign='right';
+      mctx.fillText(n.label,n.x-10,n.y+3);
+    });
+
+    // Moving drones
+    drones.forEach(d=>{
+      d.t=(d.t+d.speed)%1;
+      const n=nodes[d.route];
+      const cpx=(hub.x+n.x)/2;
+      const cpy=Math.min(hub.y,n.y)-40;
+      // Quadratic bezier point
+      const t=d.t;
+      const x=(1-t)*(1-t)*hub.x+2*(1-t)*t*cpx+t*t*n.x;
+      const y=(1-t)*(1-t)*hub.y+2*(1-t)*t*cpy+t*t*n.y;
+      // Glow
+      const grd=mctx.createRadialGradient(x,y,0,x,y,12);
+      grd.addColorStop(0,d.col+'99');
+      grd.addColorStop(1,'transparent');
+      mctx.beginPath();
+      mctx.arc(x,y,12,0,Math.PI*2);
+      mctx.fillStyle=grd;mctx.fill();
+      mctx.beginPath();
+      mctx.arc(x,y,d.size,0,Math.PI*2);
+      mctx.fillStyle=d.col;mctx.fill();
+    });
+
+    // Timestamp
+    const now=new Date();
+    mctx.fillStyle='rgba(0,229,255,0.25)';
+    mctx.font='7px Share Tech Mono';
+    mctx.textAlign='left';
+    mctx.fillText(now.toTimeString().slice(0,8)+' IST',8,H-8);
+
+    requestAnimationFrame(drawMap);
+  }
+  drawMap();
+}
+
+/* ══════════════════════════════════════════════════════════════
+   LIVE TELEMETRY SIMULATION
+══════════════════════════════════════════════════════════════ */
+let etaSeconds=252;
+const telAlt=document.getElementById('tel-alt');
+const telSpd=document.getElementById('tel-spd');
+const telBat=document.getElementById('tel-bat');
+const telEta=document.getElementById('tel-eta');
+setInterval(()=>{
+  if(telAlt) telAlt.textContent=`${115+Math.floor(Math.random()*12)} m`;
+  if(telSpd) telSpd.textContent=`${65+Math.floor(Math.random()*10)} km/h`;
+  if(telBat){
+    const bat=87-Math.floor(etaSeconds/60);
+    telBat.textContent=bat+'%';
+    telBat.style.color=bat>50?'var(--green)':bat>25?'var(--gold)':'var(--red)';
+  }
+  if(telEta&&etaSeconds>0){
+    etaSeconds=Math.max(0,etaSeconds-5);
+    const m=Math.floor(etaSeconds/60),s=etaSeconds%60;
+    telEta.textContent=m>0?`${m} min ${s} s`:`${s} s`;
+  }
+},500);
+
+/* ══════════════════════════════════════════════════════════════
+   FORM SUBMIT
+══════════════════════════════════════════════════════════════ */
+function handleSubmit(btn){
+  btn.textContent='Transmitting...';
+  btn.style.background='var(--gold)';
+  setTimeout(()=>{
+    btn.textContent='✓ Transmission Received';
+    btn.style.background='var(--green)';
+    btn.style.color='var(--deep)';
+  },1500);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   NAV ACTIVE HIGHLIGHT
+══════════════════════════════════════════════════════════════ */
+const sections=document.querySelectorAll('section[id]');
+const navLinks=document.querySelectorAll('nav a[href^="#"]');
+window.addEventListener('scroll',()=>{
+  let current='';
+  sections.forEach(s=>{
+    if(window.scrollY>=s.offsetTop-120)current=s.id;
+  });
+  navLinks.forEach(a=>{
+    a.style.color=a.getAttribute('href')==='#'+current?'var(--cyan)':'';
+  });
+});
+
+/* ══════════════════════════════════════════════════════════════
+   HERO COUNTERS ON LOAD
+══════════════════════════════════════════════════════════════ */
+window.addEventListener('load',()=>{
+  setTimeout(()=>{
+    document.querySelectorAll('.stat-num[data-count]').forEach(el=>{
+      animateCounter(el,el.dataset.count);
+    });
+  },1000);
+});
+</script>
+</body>
+</html>
